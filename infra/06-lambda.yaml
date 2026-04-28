@@ -1,0 +1,250 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stack 6 - Lambda Functions
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: lks
+  LambdaLayerArn:
+    Type: String
+    Description: ARN of the deployed Lambda Layer
+  MasterUsername:
+    Type: String
+    Default: dbadmin
+  MasterPassword:
+    Type: String
+    NoEcho: true
+    Default: TechnoCloud2026!
+
+Resources:
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${ProjectName}-lambda-execution-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole
+        - arn:aws:iam::aws:policy/AmazonS3FullAccess
+        - arn:aws:iam::aws:policy/AmazonSNSFullAccess
+        - arn:aws:iam::aws:policy/AmazonDynamoDBFullAccess
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-function.html
+  LambdaOrderManagement:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-lambda-order-management
+      Runtime: python3.11
+      Handler: lambda_function.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      MemorySize: 512
+      Timeout: 30
+      Code:
+        ZipFile: |
+          def lambda_handler(event, context):
+              return {'statusCode': 200, 'body': 'placeholder'}
+      Layers:
+        - !Ref LambdaLayerArn
+      VpcConfig:
+        SubnetIds:
+          - !ImportValue lks-private-subnet-1
+          - !ImportValue lks-private-subnet-2
+        SecurityGroupIds:
+          - !ImportValue lks-sg-lambda-id
+      Environment:
+        Variables:
+          DB_HOST: !ImportValue lks-rds-endpoint
+          DB_NAME: !ImportValue lks-db-name
+          DB_USER: !Ref MasterUsername
+          DB_PASSWORD: !Ref MasterPassword
+          SNS_TOPIC_ARN: !ImportValue lks-sns-topic-arn
+          S3_BUCKET: !ImportValue lks-s3-orders-bucket
+          REGION: us-east-1
+
+  LambdaProcessPayment:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-lambda-process-payment
+      Runtime: python3.11
+      Handler: lambda_function.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      MemorySize: 512
+      Timeout: 30
+      Code:
+        ZipFile: |
+          def lambda_handler(event, context):
+              return {'statusCode': 200, 'body': 'placeholder'}
+      Layers:
+        - !Ref LambdaLayerArn
+      VpcConfig:
+        SubnetIds:
+          - !ImportValue lks-private-subnet-1
+          - !ImportValue lks-private-subnet-2
+        SecurityGroupIds:
+          - !ImportValue lks-sg-lambda-id
+      Environment:
+        Variables:
+          DB_HOST: !ImportValue lks-rds-endpoint
+          DB_NAME: !ImportValue lks-db-name
+          DB_USER: !Ref MasterUsername
+          DB_PASSWORD: !Ref MasterPassword
+          IDEMPOTENCY_TABLE: !ImportValue lks-dynamodb-table
+
+  LambdaUpdateInventory:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-lambda-update-inventory
+      Runtime: python3.11
+      Handler: lambda_function.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      MemorySize: 256
+      Timeout: 45
+      Code:
+        ZipFile: |
+          def lambda_handler(event, context):
+              return {'statusCode': 200, 'body': 'placeholder'}
+      Layers:
+        - !Ref LambdaLayerArn
+      VpcConfig:
+        SubnetIds:
+          - !ImportValue lks-private-subnet-1
+          - !ImportValue lks-private-subnet-2
+        SecurityGroupIds:
+          - !ImportValue lks-sg-lambda-id
+      Environment:
+        Variables:
+          DB_HOST: !ImportValue lks-rds-endpoint
+          DB_NAME: !ImportValue lks-db-name
+          DB_USER: !Ref MasterUsername
+          DB_PASSWORD: !Ref MasterPassword
+
+  LambdaSendNotification:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-lambda-send-notification
+      Runtime: python3.11
+      Handler: lambda_function.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      MemorySize: 256
+      Timeout: 60
+      Code:
+        ZipFile: |
+          def lambda_handler(event, context):
+              return {'statusCode': 200, 'body': 'placeholder'}
+      Layers:
+        - !Ref LambdaLayerArn
+      VpcConfig:
+        SubnetIds:
+          - !ImportValue lks-private-subnet-1
+          - !ImportValue lks-private-subnet-2
+        SecurityGroupIds:
+          - !ImportValue lks-sg-lambda-id
+      Environment:
+        Variables:
+          SNS_TOPIC_ARN: !ImportValue lks-sns-topic-arn
+          DB_HOST: !ImportValue lks-rds-endpoint
+          DB_NAME: !ImportValue lks-db-name
+          DB_USER: !Ref MasterUsername
+          DB_PASSWORD: !Ref MasterPassword
+
+  LambdaGenerateReport:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-lambda-generate-report
+      Runtime: python3.11
+      Handler: lambda_function.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      MemorySize: 1024
+      Timeout: 60
+      Code:
+        ZipFile: |
+          def lambda_handler(event, context):
+              return {'statusCode': 200, 'body': 'placeholder'}
+      Layers:
+        - !Ref LambdaLayerArn
+      VpcConfig:
+        SubnetIds:
+          - !ImportValue lks-private-subnet-1
+          - !ImportValue lks-private-subnet-2
+        SecurityGroupIds:
+          - !ImportValue lks-sg-lambda-id
+      Environment:
+        Variables:
+          DB_HOST: !ImportValue lks-rds-endpoint
+          DB_NAME: !ImportValue lks-db-name
+          DB_USER: !Ref MasterUsername
+          DB_PASSWORD: !Ref MasterPassword
+          S3_BUCKET: !ImportValue lks-s3-logs-bucket
+
+  LambdaInitDB:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-lambda-init-db
+      Runtime: python3.11
+      Handler: lambda_function.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      MemorySize: 512
+      Timeout: 300
+      Code:
+        ZipFile: |
+          def lambda_handler(event, context):
+              return {'statusCode': 200, 'body': 'placeholder'}
+      Layers:
+        - !Ref LambdaLayerArn
+      VpcConfig:
+        SubnetIds:
+          - !ImportValue lks-private-subnet-1
+          - !ImportValue lks-private-subnet-2
+        SecurityGroupIds:
+          - !ImportValue lks-sg-lambda-id
+      Environment:
+        Variables:
+          DB_HOST: !ImportValue lks-rds-endpoint
+          DB_NAME: !ImportValue lks-db-name
+          DB_USER: !Ref MasterUsername
+          DB_PASSWORD: !Ref MasterPassword
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-permission.html
+  PermissionOrderManagement:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref LambdaOrderManagement
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+
+Outputs:
+  OrderManagementArn:
+    Description: Order Management Lambda ARN
+    Value: !GetAtt LambdaOrderManagement.Arn
+    Export:
+      Name: lks-lambda-order-management-arn
+  ProcessPaymentArn:
+    Description: Process Payment Lambda ARN
+    Value: !GetAtt LambdaProcessPayment.Arn
+    Export:
+      Name: lks-lambda-process-payment-arn
+  UpdateInventoryArn:
+    Description: Update Inventory Lambda ARN
+    Value: !GetAtt LambdaUpdateInventory.Arn
+    Export:
+      Name: lks-lambda-update-inventory-arn
+  SendNotificationArn:
+    Description: Send Notification Lambda ARN
+    Value: !GetAtt LambdaSendNotification.Arn
+    Export:
+      Name: lks-lambda-send-notification-arn
+  GenerateReportArn:
+    Description: Generate Report Lambda ARN
+    Value: !GetAtt LambdaGenerateReport.Arn
+    Export:
+      Name: lks-lambda-generate-report-arn
+  InitDBArn:
+    Description: Init DB Lambda ARN
+    Value: !GetAtt LambdaInitDB.Arn
+    Export:
+      Name: lks-lambda-init-db-arn

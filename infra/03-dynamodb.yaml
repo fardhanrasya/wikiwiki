@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stack 3 - DynamoDB
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: lks
+
+Resources:
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dynamodb-table.html
+  PaymentIdempotencyTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ${ProjectName}-payment-idempotency
+      AttributeDefinitions:
+        - AttributeName: order_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: order_id
+          KeyType: HASH
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+Outputs:
+  TableName:
+    Description: DynamoDB table name
+    Value: !Ref PaymentIdempotencyTable
+    Export:
+      Name: lks-dynamodb-table
+  TableArn:
+    Description: DynamoDB table ARN
+    Value: !GetAtt PaymentIdempotencyTable.Arn
+    Export:
+      Name: lks-dynamodb-table-arn

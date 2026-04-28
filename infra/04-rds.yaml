@@ -1,0 +1,63 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stack 4 - RDS
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: lks
+  MasterUsername:
+    Type: String
+    Default: dbadmin
+  MasterPassword:
+    Type: String
+    NoEcho: true
+    Default: TechnoCloud2026!
+
+Resources:
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbsubnetgroup.html
+  RDSSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Private subnets for RDS
+      SubnetIds:
+        - !ImportValue lks-private-subnet-1
+        - !ImportValue lks-private-subnet-2
+      Tags:
+        - Key: Name
+          Value: !Sub ${ProjectName}-rds-subnet-group
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbinstance.html
+  RDSInstance:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBInstanceIdentifier: !Sub ${ProjectName}-rds-orders
+      Engine: postgres
+      EngineVersion: "15"
+      DBInstanceClass: db.t3.micro
+      AllocatedStorage: 20
+      StorageType: gp3
+      DBName: ordersdb
+      MasterUsername: !Ref MasterUsername
+      MasterUserPassword: !Ref MasterPassword
+      DBSubnetGroupName: !Ref RDSSubnetGroup
+      VPCSecurityGroups:
+        - !ImportValue lks-sg-rds-id
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 7
+      DeletionPolicy: Retain
+      Tags:
+        - Key: Name
+          Value: !Sub ${ProjectName}-rds-orders
+
+Outputs:
+  RDSEndpoint:
+    Description: RDS Endpoint Address
+    Value: !GetAtt RDSInstance.Endpoint.Address
+    Export:
+      Name: lks-rds-endpoint
+  DBName:
+    Description: RDS Database Name
+    Value: ordersdb
+    Export:
+      Name: lks-db-name

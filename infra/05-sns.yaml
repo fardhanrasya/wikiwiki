@@ -1,0 +1,36 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stack 5 - SNS
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: lks
+  NotificationEmail:
+    Type: String
+    Default: handi@seamolec.org
+
+Resources:
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sns-topic.html
+  OrderNotificationsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub ${ProjectName}-sns-order-notifications
+      DisplayName: OMS Order Notifications
+      Tags:
+        - Key: Name
+          Value: !Sub ${ProjectName}-sns-order-notifications
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sns-subscription.html
+  EmailSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref OrderNotificationsTopic
+      Protocol: email
+      Endpoint: !Ref NotificationEmail
+
+Outputs:
+  SNSTopicArn:
+    Description: ARN of the SNS topic
+    Value: !Ref OrderNotificationsTopic
+    Export:
+      Name: lks-sns-topic-arn

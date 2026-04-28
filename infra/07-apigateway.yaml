@@ -1,0 +1,377 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stack 7 - API Gateway
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: lks
+
+Resources:
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-restapi.html
+  OmsApi:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Name: !Sub ${ProjectName}-api-orders
+      EndpointConfiguration:
+        Types:
+          - REGIONAL
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-apikey.html
+  ApiKey:
+    Type: AWS::ApiGateway::ApiKey
+    DependsOn: ApiStage
+    Properties:
+      Name: !Sub ${ProjectName}-api-key
+      Enabled: true
+      GenerateDistinctId: true
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-usageplan.html
+  UsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    DependsOn: ApiStage
+    Properties:
+      UsagePlanName: !Sub ${ProjectName}-usage-plan
+      ApiStages:
+        - ApiId: !Ref OmsApi
+          Stage: production
+      Quota:
+        Limit: 100000
+        Period: MONTH
+      Throttle:
+        RateLimit: 1000
+        BurstLimit: 2000
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-usageplankey.html
+  UsagePlanKey:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref ApiKey
+      KeyType: API_KEY
+      UsagePlanId: !Ref UsagePlan
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-resource.html
+  OrdersResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref OmsApi
+      ParentId: !GetAtt OmsApi.RootResourceId
+      PathPart: orders
+
+  OrderByIdResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref OmsApi
+      ParentId: !Ref OrdersResource
+      PathPart: '{id}'
+
+  StatusResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref OmsApi
+      ParentId: !GetAtt OmsApi.RootResourceId
+      PathPart: status
+
+  StatusByIdResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref OmsApi
+      ParentId: !Ref StatusResource
+      PathPart: '{id}'
+
+  CustomersResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref OmsApi
+      ParentId: !GetAtt OmsApi.RootResourceId
+      PathPart: customers
+
+  ProductsResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref OmsApi
+      ParentId: !GetAtt OmsApi.RootResourceId
+      PathPart: products
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-method.html
+  # --- GET /orders ---
+  OrdersGet:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref OrdersResource
+      HttpMethod: GET
+      AuthorizationType: NONE
+      ApiKeyRequired: true
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${!ImportValue lks-lambda-order-management-arn}/invocations
+
+  # --- POST /orders ---
+  OrdersPost:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref OrdersResource
+      HttpMethod: POST
+      AuthorizationType: NONE
+      ApiKeyRequired: true
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${!ImportValue lks-lambda-order-management-arn}/invocations
+
+  # --- GET /orders/{id} ---
+  OrderByIdGet:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref OrderByIdResource
+      HttpMethod: GET
+      AuthorizationType: NONE
+      ApiKeyRequired: true
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${!ImportValue lks-lambda-order-management-arn}/invocations
+
+  # --- PUT /orders/{id} ---
+  OrderByIdPut:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref OrderByIdResource
+      HttpMethod: PUT
+      AuthorizationType: NONE
+      ApiKeyRequired: true
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${!ImportValue lks-lambda-order-management-arn}/invocations
+
+  # --- DELETE /orders/{id} ---
+  OrderByIdDelete:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref OrderByIdResource
+      HttpMethod: DELETE
+      AuthorizationType: NONE
+      ApiKeyRequired: true
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${!ImportValue lks-lambda-order-management-arn}/invocations
+
+  # --- GET /status/{id} ---
+  StatusByIdGet:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref StatusByIdResource
+      HttpMethod: GET
+      AuthorizationType: NONE
+      ApiKeyRequired: true
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${!ImportValue lks-lambda-order-management-arn}/invocations
+
+  # --- GET /customers ---
+  CustomersGet:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref CustomersResource
+      HttpMethod: GET
+      AuthorizationType: NONE
+      ApiKeyRequired: true
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${!ImportValue lks-lambda-order-management-arn}/invocations
+
+  # --- GET /products ---
+  ProductsGet:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref ProductsResource
+      HttpMethod: GET
+      AuthorizationType: NONE
+      ApiKeyRequired: true
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${!ImportValue lks-lambda-order-management-arn}/invocations
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-method.html
+  # CORS Preflight
+  OrdersOptions:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref OrdersResource
+      HttpMethod: OPTIONS
+      AuthorizationType: NONE
+      Integration:
+        Type: MOCK
+        IntegrationResponses:
+          - StatusCode: '200'
+            ResponseParameters:
+              'method.response.header.Access-Control-Allow-Headers': "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+              'method.response.header.Access-Control-Allow-Methods': "'GET,POST,OPTIONS'"
+              'method.response.header.Access-Control-Allow-Origin': "'*'"
+        RequestTemplates:
+          application/json: '{"statusCode": 200}'
+      MethodResponses:
+        - StatusCode: '200'
+          ResponseParameters:
+            'method.response.header.Access-Control-Allow-Headers': true
+            'method.response.header.Access-Control-Allow-Methods': true
+            'method.response.header.Access-Control-Allow-Origin': true
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-method.html
+  # CORS Preflight
+  OrderByIdOptions:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref OrderByIdResource
+      HttpMethod: OPTIONS
+      AuthorizationType: NONE
+      Integration:
+        Type: MOCK
+        IntegrationResponses:
+          - StatusCode: '200'
+            ResponseParameters:
+              'method.response.header.Access-Control-Allow-Headers': "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+              'method.response.header.Access-Control-Allow-Methods': "'GET,PUT,DELETE,OPTIONS'"
+              'method.response.header.Access-Control-Allow-Origin': "'*'"
+        RequestTemplates:
+          application/json: '{"statusCode": 200}'
+      MethodResponses:
+        - StatusCode: '200'
+          ResponseParameters:
+            'method.response.header.Access-Control-Allow-Headers': true
+            'method.response.header.Access-Control-Allow-Methods': true
+            'method.response.header.Access-Control-Allow-Origin': true
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-method.html
+  # CORS Preflight
+  StatusByIdOptions:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref StatusByIdResource
+      HttpMethod: OPTIONS
+      AuthorizationType: NONE
+      Integration:
+        Type: MOCK
+        IntegrationResponses:
+          - StatusCode: '200'
+            ResponseParameters:
+              'method.response.header.Access-Control-Allow-Headers': "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+              'method.response.header.Access-Control-Allow-Methods': "'GET,OPTIONS'"
+              'method.response.header.Access-Control-Allow-Origin': "'*'"
+        RequestTemplates:
+          application/json: '{"statusCode": 200}'
+      MethodResponses:
+        - StatusCode: '200'
+          ResponseParameters:
+            'method.response.header.Access-Control-Allow-Headers': true
+            'method.response.header.Access-Control-Allow-Methods': true
+            'method.response.header.Access-Control-Allow-Origin': true
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-method.html
+  # CORS Preflight
+  CustomersOptions:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref CustomersResource
+      HttpMethod: OPTIONS
+      AuthorizationType: NONE
+      Integration:
+        Type: MOCK
+        IntegrationResponses:
+          - StatusCode: '200'
+            ResponseParameters:
+              'method.response.header.Access-Control-Allow-Headers': "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+              'method.response.header.Access-Control-Allow-Methods': "'GET,OPTIONS'"
+              'method.response.header.Access-Control-Allow-Origin': "'*'"
+        RequestTemplates:
+          application/json: '{"statusCode": 200}'
+      MethodResponses:
+        - StatusCode: '200'
+          ResponseParameters:
+            'method.response.header.Access-Control-Allow-Headers': true
+            'method.response.header.Access-Control-Allow-Methods': true
+            'method.response.header.Access-Control-Allow-Origin': true
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-method.html
+  # CORS Preflight
+  ProductsOptions:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OmsApi
+      ResourceId: !Ref ProductsResource
+      HttpMethod: OPTIONS
+      AuthorizationType: NONE
+      Integration:
+        Type: MOCK
+        IntegrationResponses:
+          - StatusCode: '200'
+            ResponseParameters:
+              'method.response.header.Access-Control-Allow-Headers': "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+              'method.response.header.Access-Control-Allow-Methods': "'GET,OPTIONS'"
+              'method.response.header.Access-Control-Allow-Origin': "'*'"
+        RequestTemplates:
+          application/json: '{"statusCode": 200}'
+      MethodResponses:
+        - StatusCode: '200'
+          ResponseParameters:
+            'method.response.header.Access-Control-Allow-Headers': true
+            'method.response.header.Access-Control-Allow-Methods': true
+            'method.response.header.Access-Control-Allow-Origin': true
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-deployment.html
+  ApiDeployment:
+    Type: AWS::ApiGateway::Deployment
+    DependsOn:
+      - OrdersGet
+      - OrdersPost
+      - OrdersOptions
+      - OrdersOptions
+      - OrderByIdGet
+      - OrderByIdPut
+      - OrderByIdDelete
+      - OrderByIdOptions
+      - OrderByIdOptions
+      - StatusByIdGet
+      - StatusByIdOptions
+      - StatusByIdOptions
+      - CustomersGet
+      - CustomersOptions
+      - CustomersOptions
+      - ProductsGet
+      - ProductsOptions
+      - ProductsOptions
+    Properties:
+      RestApiId: !Ref OmsApi
+      Description: Initial deployment
+
+  # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-apigateway-stage.html
+  ApiStage:
+    Type: AWS::ApiGateway::Stage
+    Properties:
+      RestApiId: !Ref OmsApi
+      DeploymentId: !Ref ApiDeployment
+      StageName: production
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for API Gateway
+    Value: !Sub https://${OmsApi}.execute-api.${AWS::Region}.amazonaws.com/production
+    Export:
+      Name: lks-api-url

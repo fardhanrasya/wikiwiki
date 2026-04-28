@@ -1,0 +1,204 @@
+{
+  "Comment": "Techno OMS - Order Processing Workflow",
+  "StartAt": "ProcessPayment",
+  "States": {
+
+    "ProcessPayment": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:934029856468:function:techno-lambda-process-payment",
+        "Payload": {
+          "order_id.$": "$.orderId",
+          "total_amount.$": "$.totalAmount",
+          "items.$": "$.items"
+        }
+      },
+      "ResultSelector": {
+        "paymentStatus.$": "$.Payload.paymentStatus",
+        "transaction_id.$": "$.Payload.transaction_id",
+        "message.$": "$.Payload.message"
+      },
+      "ResultPath": "$.paymentResult",
+      "Next": "PaymentChoice",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "PaymentFailed"
+        }
+      ]
+    },
+
+    "PaymentChoice": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.paymentResult.paymentStatus",
+          "StringEquals": "success",
+          "Next": "UpdateInventory"
+        }
+      ],
+      "Default": "PaymentFailed"
+    },
+
+    "UpdateInventory": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:934029856468:function:techno-lambda-update-inventory",
+        "Payload": {
+          "orderId.$": "$.orderId",
+          "order_id.$": "$.orderId",
+          "items.$": "$.items",
+          "transaction_id.$": "$.paymentResult.transaction_id"
+        }
+      },
+      "ResultSelector": {
+        "inventoryStatus.$": "$.Payload.inventoryStatus",
+        "message.$": "$.Payload.message"
+      },
+      "ResultPath": "$.inventoryResult",
+      "Next": "InventoryChoice",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "InventoryFailed"
+        }
+      ]
+    },
+
+    "InventoryChoice": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.inventoryResult.inventoryStatus",
+          "StringEquals": "success",
+          "Next": "SendConfirmation"
+        }
+      ],
+      "Default": "InventoryFailed"
+    },
+
+    "SendConfirmation": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:934029856468:function:techno-lambda-send-notification",
+        "Payload": {
+          "order_id.$": "$.orderId",
+          "notification_type": "order_confirmation",
+          "amount.$": "$.totalAmount",
+          "transaction_id.$": "$.paymentResult.transaction_id"
+        }
+      },
+      "ResultSelector": {
+        "status.$": "$.Payload.status",
+        "message_id.$": "$.Payload.message_id"
+      },
+      "ResultPath": "$.notificationResult",
+      "Next": "OrderCompleted",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "OrderCompleted"
+        }
+      ]
+    },
+
+    "OrderCompleted": {
+      "Type": "Succeed"
+    },
+
+    "PaymentFailed": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:934029856468:function:techno-lambda-send-notification",
+        "Payload": {
+          "order_id.$": "$.orderId",
+          "notification_type": "payment_failed",
+          "amount.$": "$.totalAmount",
+          "error_message.$": "$.paymentResult.message"
+        }
+      },
+      "ResultPath": "$.failureNotification",
+      "Next": "OrderFailed",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 1,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "OrderFailed"
+        }
+      ]
+    },
+
+    "InventoryFailed": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:934029856468:function:techno-lambda-send-notification",
+        "Payload": {
+          "order_id.$": "$.orderId",
+          "notification_type": "system_error",
+          "error_message.$": "$.inventoryResult.message"
+        }
+      },
+      "ResultPath": "$.failureNotification",
+      "Next": "OrderFailed",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 1,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "OrderFailed"
+        }
+      ]
+    },
+
+    "OrderFailed": {
+      "Type": "Fail",
+      "Error": "OrderProcessingFailed",
+      "Cause": "Order processing failed during workflow execution"
+    }
+  }
+}
