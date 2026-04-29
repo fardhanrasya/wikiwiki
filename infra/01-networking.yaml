@@ -44,52 +44,46 @@ Resources:
   PublicSubnet1:
     Type: AWS::EC2::Subnet
     Properties:
-      VpcId: !Ref VPC
-      CidrBlock: 20.1.0.0/25
-      AvailabilityZone: !Select [0, !GetAZs '']
-      MapPublicIpOnLaunch: true
-      Ipv6CidrBlock: !Select [0, !Fn::Cidr [!Select [0, !GetAtt VPC.Ipv6CidrBlocks], 4, 64]]
-      AssignIpv6AddressOnCreation: true
-      Tags:
-        - Key: Name
-          Value: !Sub ${ProjectName}-public-subnet-1
+      ...
+      Ipv6CidrBlock: !Select
+        - 0
+        - !Cidr
+          - !Select [0, !GetAtt VPC.Ipv6CidrBlocks]
+          - 4
+          - 64
 
   PublicSubnet2:
     Type: AWS::EC2::Subnet
     Properties:
-      VpcId: !Ref VPC
-      CidrBlock: 20.1.1.0/25
-      AvailabilityZone: !Select [1, !GetAZs '']
-      MapPublicIpOnLaunch: true
-      Ipv6CidrBlock: !Select [1, !Fn::Cidr [!Select [0, !GetAtt VPC.Ipv6CidrBlocks], 4, 64]]
-      AssignIpv6AddressOnCreation: true
-      Tags:
-        - Key: Name
-          Value: !Sub ${ProjectName}-public-subnet-2
+      ...
+      Ipv6CidrBlock: !Select
+        - 1
+        - !Cidr
+          - !Select [0, !GetAtt VPC.Ipv6CidrBlocks]
+          - 4
+          - 64
 
   PrivateSubnet1:
     Type: AWS::EC2::Subnet
     Properties:
-      VpcId: !Ref VPC
-      CidrBlock: 20.1.11.0/25
-      AvailabilityZone: !Select [0, !GetAZs '']
-      Ipv6CidrBlock: !Select [2, !Fn::Cidr [!Select [0, !GetAtt VPC.Ipv6CidrBlocks], 4, 64]]
-      AssignIpv6AddressOnCreation: true
-      Tags:
-        - Key: Name
-          Value: !Sub ${ProjectName}-private-subnet-1
+      ...
+      Ipv6CidrBlock: !Select
+        - 2
+        - !Cidr
+          - !Select [0, !GetAtt VPC.Ipv6CidrBlocks]
+          - 4
+          - 64
 
   PrivateSubnet2:
     Type: AWS::EC2::Subnet
     Properties:
-      VpcId: !Ref VPC
-      CidrBlock: 20.1.12.0/25
-      AvailabilityZone: !Select [1, !GetAZs '']
-      Ipv6CidrBlock: !Select [3, !Fn::Cidr [!Select [0, !GetAtt VPC.Ipv6CidrBlocks], 4, 64]]
-      AssignIpv6AddressOnCreation: true
-      Tags:
-        - Key: Name
-          Value: !Sub ${ProjectName}-private-subnet-2
+      ...
+      Ipv6CidrBlock: !Select
+        - 3
+        - !Cidr
+          - !Select [0, !GetAtt VPC.Ipv6CidrBlocks]
+          - 4
+          - 64
 
 
   # DOCS: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-routetable.html
